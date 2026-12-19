@@ -18,6 +18,7 @@
       background: #ecfdf5;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     #gas-app-frame {
       position: fixed;
@@ -27,6 +28,31 @@
       border: 0;
       z-index: 1;
     }
+
+    /* ปุ่มลอยระดับ Top-Level (แตะตรงบนหน้าหลักเพื่อให้ iOS/Android อนุญาตสิทธิ์กล้องสด 100% ใน 1 แตะ) */
+    #top-fab-scan {
+      position: fixed;
+      right: 14px;
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      z-index: 8000;
+      height: 52px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 22px rgba(4, 120, 87, 0.45);
+      cursor: pointer;
+    }
+    #top-fab-scan:active {
+      transform: scale(0.95);
+    }
+
     #qr-overlay {
       position: fixed;
       inset: 0;
@@ -71,7 +97,7 @@
       width: 100%;
       max-width: 420px;
       aspect-ratio: 3 / 4;
-      max-height: 62dvh;
+      max-height: 60dvh;
       background: #000000;
       border-radius: 20px;
       overflow: hidden;
@@ -94,6 +120,38 @@
       box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.48);
       pointer-events: none;
     }
+
+    /* ปุ่มแตะเปิดกล้องตรงเมื่อมือถือบล็อกการเปิดอัตโนมัติจาก postMessage */
+    #qr-tap-start-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: rgba(2, 6, 23, 0.86);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 12px;
+    }
+    #qr-tap-start-wrap.show {
+      display: flex;
+    }
+    .qr-tap-btn {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      border: 0;
+      border-radius: 16px;
+      padding: 16px 24px;
+      font-size: 16px;
+      font-weight: 700;
+      width: 100%;
+      max-width: 280px;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+      cursor: pointer;
+    }
+
     .qr-bottom-panel {
       width: 100%;
       max-width: 420px;
@@ -112,7 +170,7 @@
       color: #ffffff;
       border: 0;
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 11px 12px;
       font-size: 14px;
       font-weight: 700;
       text-align: center;
@@ -132,9 +190,10 @@
       font-size: 13px;
       color: #d1fae5;
       padding: 10px 12px;
-      background: rgba(6, 78, 59, 0.72);
+      background: rgba(6, 78, 59, 0.78);
       border-radius: 12px;
       box-sizing: border-box;
+      line-height: 1.4;
     }
   </style>
 </head>
@@ -147,7 +206,22 @@
     frameborder="0"
   ></iframe>
 
-  <!-- กล้องสแกน QR Code สดระดับ Top-Level HTTPS (ไม่ติดสิทธิ์ iframe ของ Google Apps Script) -->
+  <!-- ปุ่มสแกนกล้องสดระดับหน้าหลัก (แตะครั้งเดียวเปิดกล้องมือถือได้ 100% ไม่ติด User Gesture ของ iframe) -->
+  <button type="button" id="top-fab-scan" onclick="openTopQrScanner(true)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+      <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+      <rect x="7" y="7" width="4" height="4"></rect>
+      <rect x="13" y="7" width="4" height="4"></rect>
+      <rect x="7" y="13" width="4" height="4"></rect>
+      <path d="M13 13h4v4h-4z"></path>
+    </svg>
+    <span>สแกน QR</span>
+  </button>
+
+  <!-- กล้องสแกน QR Code สดระดับ Top-Level HTTPS -->
   <div id="qr-overlay">
     <div class="qr-top-bar">
       <div class="qr-title">สแกน QR Code สินค้า (Photo Spec PT)</div>
@@ -155,8 +229,14 @@
     </div>
 
     <div class="qr-video-box">
-      <video id="qr-overlay-video" playsinline muted autoplay></video>
+      <video id="qr-overlay-video" playsinline webkit-playsinline muted autoplay></video>
       <div class="qr-reticle"></div>
+
+      <!-- แสดงเมื่อมือถือต้องให้ผู้ใช้แตะหน้าหลักเพื่ออนุญาตเปิดกล้อง -->
+      <div id="qr-tap-start-wrap">
+        <div id="qr-tap-hint" style="font-size:14px; color:#e2e8f0;">แตะปุ่มด้านล่างเพื่อเปิดกล้องหลังบนมือถือ</div>
+        <button type="button" class="qr-tap-btn" onclick="startTopCameraStream()">แตะเพื่อเปิดกล้องหลัง</button>
+      </div>
     </div>
 
     <div class="qr-bottom-panel">
@@ -187,13 +267,25 @@
       }
       var params = new URLSearchParams(qs);
       if (params.get('openScan') === '1') {
-        setTimeout(openTopQrScanner, 300);
+        setTimeout(function() { openTopQrScanner(false); }, 300);
       }
     })();
 
     function setOverlayStatus(msg) {
       var el = document.getElementById('qr-overlay-status');
       if (el) el.textContent = msg;
+    }
+
+    function showTapToStart(hintText) {
+      var wrap = document.getElementById('qr-tap-start-wrap');
+      var hint = document.getElementById('qr-tap-hint');
+      if (hint && hintText) hint.textContent = hintText;
+      if (wrap) wrap.classList.add('show');
+    }
+
+    function hideTapToStart() {
+      var wrap = document.getElementById('qr-tap-start-wrap');
+      if (wrap) wrap.classList.remove('show');
     }
 
     function sendQrBackToGas(resultText) {
@@ -205,7 +297,7 @@
       var payload = { type: 'QC_QR_SCANNED', code: code };
       var sent = false;
 
-      // ส่งตรงกลับไปยัง userCodeAppPanel iframe ที่ร้องขอ (ทะลุ nested iframe ของ GAS ได้ 100%)
+      // ส่งตรงกลับไปยัง userCodeAppPanel iframe ที่ร้องขอหรือลงทะเบียนไว้ (ทะลุ nested iframe ของ GAS 100%)
       if (lastQrSourceWindow) {
         try {
           lastQrSourceWindow.postMessage(payload, '*');
@@ -213,31 +305,49 @@
         } catch (e) {}
       }
 
-      // สำรองส่งไปยัง outer iframe ด้วย
       var frame = document.getElementById('gas-app-frame');
       if (frame && frame.contentWindow) {
         try { frame.contentWindow.postMessage(payload, '*'); } catch (e) {}
       }
 
-      // หากเปิดกล้องผ่าน ?openScan=1 โดยไม่มี source window ให้โหลด URL พร้อมพารามิเตอร์ code
+      // หากยังไม่ได้รับ handshake จาก iframe ให้โหลดผ่านพารามิเตอร์ ?code= ทันที
       if (!sent && frame) {
         frame.src = BASE_GAS_URL + '?code=' + encodeURIComponent(code);
       }
     }
 
-    function openTopQrScanner() {
+    function openTopQrScanner(isDirectUserGesture) {
       var overlay = document.getElementById('qr-overlay');
-      var video = document.getElementById('qr-overlay-video');
-      var torchBtn = document.getElementById('btn-top-torch');
-      if (!overlay || !video) return;
-
+      if (!overlay) return;
       closeTopQrScanner();
       overlay.classList.add('open');
+      hideTapToStart();
+
+      var isInAppBrowser = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent || '');
+      if (isInAppBrowser) {
+        setOverlayStatus('ตรวจพบการเปิดในแอปแชท (เช่น LINE/Facebook) ซึ่งมักบล็อกกล้องสด แนะนำกด "ถ่ายรูป QR (1 คลิก)" หรือเปิดลิงก์ใน Chrome/Safari');
+      }
+
+      startTopCameraStream(!isDirectUserGesture);
+    }
+
+    function startTopCameraStream(fromPostMessage) {
+      var video = document.getElementById('qr-overlay-video');
+      var torchBtn = document.getElementById('btn-top-torch');
+      if (!video) return;
+
+      stopTopCameraTracks();
+      hideTapToStart();
       if (torchBtn) {
         torchBtn.style.display = 'none';
         torchBtn.classList.remove('torch-on');
       }
-      setOverlayStatus('กำลังเปิดกล้องหลัง... กรุณากดอนุญาตหากระบบถามสิทธิ์กล้อง');
+      setOverlayStatus('กำลังเปิดกล้องหลัง... กรุณากด "อนุญาต (Allow)" หากระบบถามสิทธิ์กล้อง');
+
+      if (!window.isSecureContext) {
+        setOverlayStatus('ต้องเปิดผ่านลิงก์ HTTPS เท่านั้นจึงจะใช้กล้องสดได้ (ตอนนี้ใช้ปุ่ม "ถ่ายรูป QR" แทนได้ทันที)');
+        return;
+      }
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setOverlayStatus('เบราว์เซอร์นี้ไม่รองรับกล้องสด — กดปุ่ม "ถ่ายรูป QR (1 คลิก)" ด้านบนได้เลย');
@@ -254,14 +364,33 @@
       var onStreamReady = function(stream) {
         qrStream = stream;
         qrRunning = true;
-        video.srcObject = stream;
-        video.setAttribute('playsinline', 'true');
-        video.muted = true;
-        var p = video.play();
-        if (p && typeof p.catch === 'function') p.catch(function() {});
-        setOverlayStatus('ส่องกล้องไปที่ QR Code บนสินค้าเพื่อเปิด Photo Spec (PT)');
 
-        // เช็คว่ากล้องรองรับไฟฉายหรือไม่
+        // ตั้งค่า attribute สำหรับ iOS Safari ก่อนใส่ srcObject เสมอ
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.setAttribute('muted', '');
+        video.setAttribute('autoplay', '');
+        video.muted = true;
+        video.srcObject = stream;
+
+        var startPlay = function() {
+          var p = video.play();
+          if (p && typeof p.then === 'function') {
+            p.then(function() {
+              hideTapToStart();
+              setOverlayStatus('ส่องกล้องไปที่ QR Code บนสินค้าเพื่อเปิด Photo Spec (PT)');
+            }).catch(function() {
+              showTapToStart('มือถือต้องให้แตะยืนยัน 1 ครั้งเพื่อเริ่มภาพกล้อง');
+              setOverlayStatus('แตะปุ่ม "แตะเพื่อเปิดกล้องหลัง" กลางจอเพื่อเริ่มสแกน');
+            });
+          } else {
+            setOverlayStatus('ส่องกล้องไปที่ QR Code บนสินค้าเพื่อเปิด Photo Spec (PT)');
+          }
+        };
+
+        video.onloadedmetadata = startPlay;
+        startPlay();
+
         try {
           var track = stream.getVideoTracks()[0];
           if (track && track.getCapabilities && track.getCapabilities().torch && torchBtn) {
@@ -318,15 +447,28 @@
         qrRaf = requestAnimationFrame(scanFrame);
       };
 
+      // ลำดับ Constraints ที่ปลอดภัยที่สุดสำหรับกล้องหลัง Android & iOS (หลีกเลี่ยง OverconstrainedError)
       navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: 'environment' } },
         audio: false
       }).then(onStreamReady).catch(function() {
         navigator.mediaDevices.getUserMedia({
-          video: true,
+          video: { facingMode: 'environment' },
           audio: false
-        }).then(onStreamReady).catch(function(err) {
-          setOverlayStatus('เปิดกล้องสดไม่สำเร็จ (' + (err && err.name ? err.name : 'Permission denied') + ') — กดปุ่ม "ถ่ายรูป QR (1 คลิก)" แทนได้ทันที');
+        }).then(onStreamReady).catch(function() {
+          navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          }).then(onStreamReady).catch(function(err) {
+            var errName = (err && err.name) ? err.name : 'PermissionDenied';
+            if (fromPostMessage) {
+              showTapToStart('มือถือต้องให้แตะปุ่มนี้ 1 ครั้งเพื่อขอสิทธิ์เปิดกล้อง (' + errName + ')');
+              setOverlayStatus('แตะ "แตะเพื่อเปิดกล้องหลัง" หรือใช้ปุ่ม "ถ่ายรูป QR (1 คลิก)" ด้านล่าง');
+            } else {
+              showTapToStart('ไม่สามารถเปิดกล้องสดได้ (' + errName + ') กรุณาตรวจสอบสิทธิ์กล้องใน Chrome/Safari หรือกดถ่ายรูปด้านล่าง');
+              setOverlayStatus('สิทธิ์กล้องถูกปิดอยู่ (' + errName + ') — ใช้ปุ่ม "ถ่ายรูป QR (1 คลิก)" ได้ทันที');
+            }
+          });
         });
       });
     }
@@ -382,7 +524,7 @@
       input.value = '';
     }
 
-    function closeTopQrScanner() {
+    function stopTopCameraTracks() {
       qrRunning = false;
       torchEnabled = false;
       if (qrRaf) {
@@ -398,22 +540,29 @@
       }
       var video = document.getElementById('qr-overlay-video');
       if (video) video.srcObject = null;
+    }
+
+    function closeTopQrScanner() {
+      stopTopCameraTracks();
+      hideTapToStart();
       var overlay = document.getElementById('qr-overlay');
       if (overlay) overlay.classList.remove('open');
     }
 
-    // รับคำสั่งเปิด/ปิดกล้องจาก Google Apps Script iframe
+    // รับคำสั่งลงทะเบียน / เปิด-ปิดกล้องจาก Google Apps Script iframe
     window.addEventListener('message', function(ev) {
       if (!ev || !ev.data) return;
       var t = ev.data.type;
-      if (t === 'OPEN_QC_QR_SCANNER' || t === 'OPEN_EV_QR_SCANNER') {
-        lastQrSourceWindow = ev.source || null;
+      if (t === 'QC_GAS_READY') {
+        lastQrSourceWindow = ev.source || lastQrSourceWindow;
+      } else if (t === 'OPEN_QC_QR_SCANNER' || t === 'OPEN_EV_QR_SCANNER') {
+        lastQrSourceWindow = ev.source || lastQrSourceWindow;
         try {
           if (ev.source) {
             ev.source.postMessage({ type: 'QC_QR_SCANNER_ACK' }, '*');
           }
         } catch (e) {}
-        openTopQrScanner();
+        openTopQrScanner(false);
       } else if (t === 'CLOSE_QC_QR_SCANNER' || t === 'CLOSE_EV_QR_SCANNER') {
         closeTopQrScanner();
       }
