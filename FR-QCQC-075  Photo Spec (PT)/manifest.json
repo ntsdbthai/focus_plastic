@@ -1,0 +1,42 @@
+{
+  "id": "./",
+  "name": "FR-QCQC-075 Photo Spec (PT)",
+  "short_name": "FR-QCQC-075",
+  "description": "ระบบสแกน QR Code สินค้าและตรวจสอบภาพ FR-QCQC-075 Photo Spec (PT)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#ecfdf5",
+  "theme_color": "#064e3b",
+  "orientation": "portrait",
+  "lang": "th",
+  "dir": "ltr",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
