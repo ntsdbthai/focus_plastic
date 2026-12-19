@@ -2,7 +2,10 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#064e3b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FR-QCQC-075  Photo Spec (PT)</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
@@ -12,8 +15,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #f4f7fb;
+      background: #ecfdf5;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
     }
     #gas-app-frame {
       position: fixed;
@@ -32,7 +36,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 16px;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
       box-sizing: border-box;
       color: #ffffff;
     }
@@ -45,11 +49,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .qr-title {
       font-size: 16px;
       font-weight: 700;
-      color: #38bdf8;
+      color: #34d399;
     }
     .qr-close-btn {
       background: #ef4444;
@@ -57,7 +62,7 @@
       border: 0;
       border-radius: 12px;
       padding: 8px 14px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -66,11 +71,11 @@
       width: 100%;
       max-width: 420px;
       aspect-ratio: 3 / 4;
-      max-height: 68dvh;
+      max-height: 62dvh;
       background: #000000;
       border-radius: 20px;
       overflow: hidden;
-      border: 2px solid #0ea5e9;
+      border: 2px solid #10b981;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -84,20 +89,52 @@
       position: absolute;
       width: 220px;
       height: 220px;
-      border: 3px solid #38bdf8;
+      border: 3px solid #34d399;
       border-radius: 18px;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.45);
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.48);
       pointer-events: none;
+    }
+    .qr-bottom-panel {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .qr-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .qr-action-btn {
+      flex: 1;
+      background: #059669;
+      color: #ffffff;
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+    }
+    .qr-action-btn.secondary {
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    .qr-action-btn.torch-on {
+      background: #f59e0b;
+      color: #0f172a;
     }
     .qr-status-bar {
       width: 100%;
-      max-width: 420px;
       text-align: center;
       font-size: 13px;
-      color: #e0f2fe;
+      color: #d1fae5;
       padding: 10px 12px;
-      background: rgba(15, 23, 42, 0.85);
-      border-radius: 14px;
+      background: rgba(6, 78, 59, 0.72);
+      border-radius: 12px;
+      box-sizing: border-box;
     }
   </style>
 </head>
@@ -113,7 +150,7 @@
   <!-- กล้องสแกน QR Code สดระดับ Top-Level HTTPS (ไม่ติดสิทธิ์ iframe ของ Google Apps Script) -->
   <div id="qr-overlay">
     <div class="qr-top-bar">
-      <div class="qr-title">สแกน QR Code จุดชาร์จ EV</div>
+      <div class="qr-title">สแกน QR Code สินค้า (Photo Spec PT)</div>
       <button type="button" class="qr-close-btn" onclick="closeTopQrScanner()">ปิดกล้อง</button>
     </div>
 
@@ -122,7 +159,16 @@
       <div class="qr-reticle"></div>
     </div>
 
-    <div id="qr-overlay-status" class="qr-status-bar">กำลังเปิดกล้องหลัง... กรุณาส่องไปที่ QR Code</div>
+    <div class="qr-bottom-panel">
+      <div class="qr-actions">
+        <button type="button" id="btn-top-torch" class="qr-action-btn secondary" style="display:none;" onclick="toggleTopTorch()">ไฟฉาย</button>
+        <label class="qr-action-btn" style="margin:0;">
+          ถ่ายรูป QR (1 คลิก)
+          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="decodeTopPhotoFile(this)">
+        </label>
+      </div>
+      <div id="qr-overlay-status" class="qr-status-bar">กำลังเปิดกล้องหลัง... กรุณาส่องไปที่ QR Code สินค้า</div>
+    </div>
   </div>
 
   <script>
@@ -130,6 +176,8 @@
     var qrStream = null;
     var qrRaf = null;
     var qrRunning = false;
+    var torchEnabled = false;
+    var lastQrSourceWindow = null;
 
     (function initGasFrameUrl() {
       var qs = window.location.search || '';
@@ -148,17 +196,60 @@
       if (el) el.textContent = msg;
     }
 
+    function sendQrBackToGas(resultText) {
+      var code = String(resultText || '').trim();
+      if (!code) return;
+      try { if (navigator.vibrate) navigator.vibrate(90); } catch (e) {}
+      closeTopQrScanner();
+
+      var payload = { type: 'QC_QR_SCANNED', code: code };
+      var sent = false;
+
+      // ส่งตรงกลับไปยัง userCodeAppPanel iframe ที่ร้องขอ (ทะลุ nested iframe ของ GAS ได้ 100%)
+      if (lastQrSourceWindow) {
+        try {
+          lastQrSourceWindow.postMessage(payload, '*');
+          sent = true;
+        } catch (e) {}
+      }
+
+      // สำรองส่งไปยัง outer iframe ด้วย
+      var frame = document.getElementById('gas-app-frame');
+      if (frame && frame.contentWindow) {
+        try { frame.contentWindow.postMessage(payload, '*'); } catch (e) {}
+      }
+
+      // หากเปิดกล้องผ่าน ?openScan=1 โดยไม่มี source window ให้โหลด URL พร้อมพารามิเตอร์ code
+      if (!sent && frame) {
+        frame.src = BASE_GAS_URL + '?code=' + encodeURIComponent(code);
+      }
+    }
+
     function openTopQrScanner() {
       var overlay = document.getElementById('qr-overlay');
       var video = document.getElementById('qr-overlay-video');
+      var torchBtn = document.getElementById('btn-top-torch');
       if (!overlay || !video) return;
+
+      closeTopQrScanner();
       overlay.classList.add('open');
+      if (torchBtn) {
+        torchBtn.style.display = 'none';
+        torchBtn.classList.remove('torch-on');
+      }
       setOverlayStatus('กำลังเปิดกล้องหลัง... กรุณากดอนุญาตหากระบบถามสิทธิ์กล้อง');
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setOverlayStatus('เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องสด กรุณาเปิดผ่าน Chrome หรือ Safari');
+        setOverlayStatus('เบราว์เซอร์นี้ไม่รองรับกล้องสด — กดปุ่ม "ถ่ายรูป QR (1 คลิก)" ด้านบนได้เลย');
         return;
       }
+
+      var nativeDetector = null;
+      try {
+        if ('BarcodeDetector' in window) {
+          nativeDetector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+        }
+      } catch (e) { nativeDetector = null; }
 
       var onStreamReady = function(stream) {
         qrStream = stream;
@@ -168,16 +259,43 @@
         video.muted = true;
         var p = video.play();
         if (p && typeof p.catch === 'function') p.catch(function() {});
-        setOverlayStatus('ส่องกล้องไปที่ QR Code ประจำจุดชาร์จ EV');
+        setOverlayStatus('ส่องกล้องไปที่ QR Code บนสินค้าเพื่อเปิด Photo Spec (PT)');
+
+        // เช็คว่ากล้องรองรับไฟฉายหรือไม่
+        try {
+          var track = stream.getVideoTracks()[0];
+          if (track && track.getCapabilities && track.getCapabilities().torch && torchBtn) {
+            torchBtn.style.display = 'block';
+          }
+        } catch (e) {}
 
         var canvas = document.createElement('canvas');
         var ctx = canvas.getContext('2d', { willReadFrequently: true });
         var lastTick = 0;
+        var detecting = false;
 
         var scanFrame = function(ts) {
           if (!qrRunning) return;
-          if (video.readyState >= 2 && video.videoWidth > 0 && (!lastTick || ts - lastTick > 140)) {
+          if (!detecting && video.readyState >= 2 && video.videoWidth > 0 && (!lastTick || ts - lastTick > 140)) {
             lastTick = ts;
+            if (nativeDetector) {
+              detecting = true;
+              nativeDetector.detect(video).then(function(codes) {
+                detecting = false;
+                if (!qrRunning) return;
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                  sendQrBackToGas(codes[0].rawValue);
+                  return;
+                }
+                qrRaf = requestAnimationFrame(scanFrame);
+              }).catch(function() {
+                detecting = false;
+                nativeDetector = null;
+                if (qrRunning) qrRaf = requestAnimationFrame(scanFrame);
+              });
+              return;
+            }
+
             var vw = video.videoWidth;
             var vh = video.videoHeight;
             var tw = Math.min(vw, 720);
@@ -190,12 +308,7 @@
               var imgData = ctx.getImageData(0, 0, tw, th);
               var code = jsQR(imgData.data, tw, th, { inversionAttempts: 'attemptBoth' });
               if (code && code.data) {
-                var resultText = code.data;
-                closeTopQrScanner();
-                var frame = document.getElementById('gas-app-frame');
-                if (frame && frame.contentWindow) {
-                  frame.contentWindow.postMessage({ type: 'EV_QR_SCANNED', code: resultText }, '*');
-                }
+                sendQrBackToGas(code.data);
                 return;
               }
             }
@@ -206,20 +319,72 @@
       };
 
       navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       }).then(onStreamReady).catch(function() {
         navigator.mediaDevices.getUserMedia({
           video: true,
           audio: false
         }).then(onStreamReady).catch(function(err) {
-          setOverlayStatus('ไม่สามารถเข้าถึงกล้องได้ (' + (err && err.name ? err.name : 'Permission denied') + ') กรุณาอนุญาตสิทธิ์กล้องใน Chrome/Safari');
+          setOverlayStatus('เปิดกล้องสดไม่สำเร็จ (' + (err && err.name ? err.name : 'Permission denied') + ') — กดปุ่ม "ถ่ายรูป QR (1 คลิก)" แทนได้ทันที');
         });
       });
     }
 
+    function toggleTopTorch() {
+      if (!qrStream) return;
+      try {
+        var track = qrStream.getVideoTracks()[0];
+        if (!track) return;
+        torchEnabled = !torchEnabled;
+        track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        var btn = document.getElementById('btn-top-torch');
+        if (btn) btn.classList.toggle('torch-on', torchEnabled);
+      } catch (e) { torchEnabled = false; }
+    }
+
+    function decodeTopPhotoFile(input) {
+      if (!input.files || !input.files.length) return;
+      setOverlayStatus('กำลังอ่าน QR Code จากภาพถ่าย...');
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var tryScan = function(maxDim, cropRatio) {
+            var c = document.createElement('canvas');
+            var cx = c.getContext('2d', { willReadFrequently: true });
+            var sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (cropRatio < 1) {
+              sw = Math.floor(img.width * cropRatio);
+              sh = Math.floor(img.height * cropRatio);
+              sx = Math.floor((img.width - sw) / 2);
+              sy = Math.floor((img.height - sh) / 2);
+            }
+            var w = sw, h = sh;
+            if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else if (h >= w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+            c.width = w; c.height = h;
+            cx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+            var id = cx.getImageData(0, 0, w, h);
+            var res = (typeof jsQR === 'function') ? jsQR(id.data, w, h, { inversionAttempts: 'attemptBoth' }) : null;
+            return (res && res.data) ? res.data : null;
+          };
+          var found = tryScan(1400, 1) || tryScan(900, 1) || tryScan(1000, 0.7) || tryScan(900, 0.48);
+          if (found) {
+            sendQrBackToGas(found);
+          } else {
+            setOverlayStatus('ไม่พบ QR Code ในภาพ กรุณาถ่ายใกล้ขึ้นให้เห็นกรอบ QR ชัดเจน');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(input.files[0]);
+      input.value = '';
+    }
+
     function closeTopQrScanner() {
       qrRunning = false;
+      torchEnabled = false;
       if (qrRaf) {
         cancelAnimationFrame(qrRaf);
         qrRaf = null;
@@ -237,17 +402,19 @@
       if (overlay) overlay.classList.remove('open');
     }
 
-    // รับคำสั่งเปิดกล้องจาก Google Apps Script iframe
+    // รับคำสั่งเปิด/ปิดกล้องจาก Google Apps Script iframe
     window.addEventListener('message', function(ev) {
       if (!ev || !ev.data) return;
-      if (ev.data.type === 'OPEN_EV_QR_SCANNER') {
+      var t = ev.data.type;
+      if (t === 'OPEN_QC_QR_SCANNER' || t === 'OPEN_EV_QR_SCANNER') {
+        lastQrSourceWindow = ev.source || null;
         try {
           if (ev.source) {
-            ev.source.postMessage({ type: 'EV_QR_SCANNER_ACK' }, '*');
+            ev.source.postMessage({ type: 'QC_QR_SCANNER_ACK' }, '*');
           }
         } catch (e) {}
         openTopQrScanner();
-      } else if (ev.data.type === 'CLOSE_EV_QR_SCANNER') {
+      } else if (t === 'CLOSE_QC_QR_SCANNER' || t === 'CLOSE_EV_QR_SCANNER') {
         closeTopQrScanner();
       }
     });
