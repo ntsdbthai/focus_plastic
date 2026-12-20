@@ -1,11 +1,52 @@
 <!doctype html>
 <html lang="th">
 <head>
-<meta charset="UTF-8"
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>ERP-MAINTENANCE-001</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MAINT-001">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>ERP-MAINTENANCE-001</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #e8f2fc;
+    }
+    iframe {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: 0;
+    }
+  </style>
 </head>
 <body>
-    <iframe  scrolling="no"  src="https://script.google.com/macros/s/AKfycbwKUqy0j-lzluzZ1jcV6VJMkYv8wIBiIoAdN8a3CmEGU_jHIQbtUCV2qu96_BfXkC_NLg/exec" frameborder="0" style="height: 100vh;width: 100vw;position:fixed;"></iframe>
+  <iframe
+    id="maintenanceFrame"
+    scrolling="no"
+    src="https://script.google.com/macros/s/AKfycbwKUqy0j-lzluzZ1jcV6VJMkYv8wIBiIoAdN8a3CmEGU_jHIQbtUCV2qu96_BfXkC_NLg/exec"
+    frameborder="0"
+    allow="camera *; microphone *; fullscreen *"
+    allowfullscreen>
+  </iframe>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function (err) {
+          console.warn('ServiceWorker registration failed:', err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>
